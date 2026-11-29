@@ -952,7 +952,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flock could not be stopped"
+            "value" : "Flock не удалось остановить"
           }
         }
       }
@@ -1279,7 +1279,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quit Anyway"
+            "value" : "Всё равно выйти"
           }
         }
       }
@@ -1308,7 +1308,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flock is stopped"
+            "value" : "Flock остановлен"
           }
         }
       }
@@ -8366,7 +8366,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stopped"
+            "value" : "Остановлен"
           }
         }
       }
@@ -13884,7 +13884,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запустите демон, чтобы изменить его настройки."
+            "value" : "Запустите Flock, чтобы изменить его настройки."
           }
         }
       }
@@ -15290,7 +15290,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flock serves it as %1$@, or as a domain of your choosing, like %2$@."
+            "value" : "Flock обслуживает его как %1$@ или как домен по вашему выбору, например %2$@."
           }
         }
       }
@@ -15319,7 +15319,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add %@"
+            "value" : "Добавить %@"
           }
         }
       }

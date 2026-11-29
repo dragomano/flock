@@ -154,6 +154,9 @@
     <data name="App_Conflict_Uses" xml:space="preserve">
         <value>использует {0}</value>
     </data>
+    <data name="App_CouldNotBeStopped" xml:space="preserve">
+        <value>Flock не удалось остановить</value>
+    </data>
     <data name="App_CouldNotOpen" xml:space="preserve">
         <value>Не удалось открыть этот элемент.</value>
     </data>
@@ -183,6 +186,9 @@
 
 Подробности в %LocalAppData%\Flock\tray.log.</value>
     </data>
+    <data name="App_CouldNotStop" xml:space="preserve">
+        <value>Не удалось остановить Flock ({0}).</value>
+    </data>
     <data name="App_DidNotStart" xml:space="preserve">
         <value>Процесс не запустился.</value>
     </data>
@@ -200,6 +206,14 @@
     </data>
     <data name="App_OutcomeUnknown" xml:space="preserve">
         <value>Соединение не удалось. Изменение могло завершиться; обновите его состояние перед повторной попыткой.</value>
+    </data>
+    <data name="App_QuitAnywayQuestion" xml:space="preserve">
+        <value>{0}
+
+Всё равно выйти из приложения? Flock продолжит работу.</value>
+    </data>
+    <data name="App_Stopped" xml:space="preserve">
+        <value>Flock остановлен</value>
     </data>
     <data name="App_Timeout" xml:space="preserve">
         <value>Flock не ответил на {0} {1} вовремя</value>
@@ -338,6 +352,9 @@
     </data>
     <data name="Common_TryAgain" xml:space="preserve">
         <value>Попробовать снова</value>
+    </data>
+    <data name="Common_TurnFlockOnOrOff" xml:space="preserve">
+        <value>Включить или выключить Flock</value>
     </data>
     <data name="Common_Uninstall" xml:space="preserve">
         <value>Удалить</value>
@@ -927,8 +944,14 @@
     <data name="Menu_Status_Running" xml:space="preserve">
         <value>Запущен</value>
     </data>
+    <data name="Menu_Status_Stopped" xml:space="preserve">
+        <value>Остановлен</value>
+    </data>
     <data name="Menu_Status_Updating" xml:space="preserve">
         <value>Обновление…</value>
+    </data>
+    <data name="Menu_StopFlock" xml:space="preserve">
+        <value>Остановить Flock</value>
     </data>
     <data name="Menu_Stopped" xml:space="preserve">
         <value>остановлен</value>
@@ -1405,7 +1428,7 @@
         <value>Сохранение предпочтения отменено.</value>
     </data>
     <data name="Settings_StartDaemonToChange" xml:space="preserve">
-        <value>Запустите демон, чтобы изменить его настройки.</value>
+        <value>Запустите Flock, чтобы изменить его настройки.</value>
     </data>
     <data name="Settings_WindowTitle" xml:space="preserve">
         <value>Настройки Flock</value>
@@ -1580,6 +1603,18 @@
     </data>
     <data name="Sites_AddSite" xml:space="preserve">
         <value>Добавить сайт…</value>
+    </data>
+    <data name="Sites_AddSiteDomain" xml:space="preserve">
+        <value>Домен</value>
+    </data>
+    <data name="Sites_AddSiteHelp" xml:space="preserve">
+        <value>Flock обслуживает его как {0} или как домен по вашему выбору, например {1}.</value>
+    </data>
+    <data name="Sites_AddSiteServedAs" xml:space="preserve">
+        <value>Flock обслуживает его как {0}.</value>
+    </data>
+    <data name="Sites_AddSiteTitle" xml:space="preserve">
+        <value>Добавить {0}</value>
     </data>
     <data name="Sites_AddToComposer" xml:space="preserve">
         <value>Добавить в composer.json…</value>
