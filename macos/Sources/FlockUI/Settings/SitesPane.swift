@@ -27,6 +27,13 @@ struct SitesPane: View {
         nonmutating set { addingState.wrappedValue = newValue }
     }
     private let newDomainState = State<String>(initialValue: "")
+    /// The folder chosen with Add Site…, while its domain is asked for, and the domain typed so far.
+    private let linkingState = State<URL?>(initialValue: nil)
+    private var linking: URL? {
+        get { linkingState.wrappedValue }
+        nonmutating set { linkingState.wrappedValue = newValue }
+    }
+    private let siteDomainState = State<String>(initialValue: "")
     /// The site whose PHP extensions are shown.
     private let extensionsState = State<Status.Site?>(initialValue: nil)
     /// The site whose FrankenPHP is restarting.
@@ -80,9 +87,7 @@ struct SitesPane: View {
                     .help("sites.serve_a_server_of_its \(model.status?.dns.tld ?? "test")")
                     .padding(.bottom, 6)
                 Button("sites.add_site") {
-                    for url in SettingsStore.chooseDirectories(prompt: String(localized: "common.add"), multiple: false) {
-                        Task { await store.perform { _ = try await $0.linkSite(path: url.path) } }
-                    }
+                    linking = SettingsStore.chooseDirectories(prompt: String(localized: "common.add"), multiple: false).first
                 }
                 .padding(.trailing, 20)
                 .padding(.bottom, 6)
@@ -198,6 +203,21 @@ struct SitesPane: View {
         } message: {
             Text(domainHelp)
         }
+        // Left empty, the site is served as <folder>.test, as `flock link` does.
+        .alert("sites.add_site_title \(linking?.lastPathComponent ?? "")", isPresented: Binding(get: { linking != nil }, set: { if !$0 { linking = nil } })) {
+            TextField(defaultDomain(linking), text: siteDomainState.projectedValue)
+            Button("common.add") {
+                let path = linking?.path ?? ""
+                let domain = siteDomainState.wrappedValue.trimmingCharacters(in: .whitespaces)
+                siteDomainState.wrappedValue = ""
+                if !path.isEmpty {
+                    Task { await store.perform { _ = try await $0.linkSite(path: path, domain: domain.isEmpty ? nil : domain) } }
+                }
+            }
+            Button("common.cancel", role: .cancel) { siteDomainState.wrappedValue = "" }
+        } message: {
+            Text("sites.add_site_help \(defaultDomain(linking)) \(exampleDomain(linking))")
+        }
         .sheet(isPresented: addingProxyState.projectedValue) {
             AddProxySheet(add: { name, upstream, command, dir, stop in
                 addingProxyState.wrappedValue = false
@@ -240,6 +260,24 @@ struct SitesPane: View {
     /// What a pending flock://secure link asks for, once the sites are loaded.
     private var linkRequest: SecureLink.Resolution? {
         model.pendingSecure?.resolve(sites: model.status?.sites)
+    }
+
+    /// The domain a folder is served as by default: its name as a hostname label (config.SiteName).
+    private func defaultDomain(_ folder: URL?) -> String {
+        "\(siteLabel(folder)).\(model.status?.dns.tld ?? "test")"
+    }
+
+    /// A domain of more labels the folder could be served as instead, for the prompt's explanation.
+    private func exampleDomain(_ folder: URL?) -> String {
+        "\(siteLabel(folder)).my-project.\(model.status?.dns.tld ?? "test")"
+    }
+
+    /// A folder's name as a hostname label, the site name Flock gives it (config.SiteName).
+    private func siteLabel(_ folder: URL?) -> String {
+        let label = (folder?.lastPathComponent ?? "app").lowercased().map { c -> String in
+            c.isASCII && (c.isLetter || c.isNumber || c == "-") ? String(c) : "-"
+        }.joined().trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return label.isEmpty ? "app" : label
     }
 
     /// What adding a domain does on this machine.

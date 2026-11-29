@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"runtime"
@@ -27,6 +28,9 @@ func newStatusCommand() *cobra.Command {
 			}
 
 			st, err := s.client().Status(cmd.Context())
+			if errors.Is(err, api.ErrDaemonNotRunning) && isStopped(s.root) {
+				return errors.New("Flock is stopped — start it with `flock start`")
+			}
 			if err != nil {
 				return err
 			}

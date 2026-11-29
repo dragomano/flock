@@ -304,6 +304,8 @@ type Settings struct {
 type Backend interface {
 	Status() Status
 	Reload() error
+	// Shutdown makes the daemon stop everything it runs and exit, as on a termination signal.
+	Shutdown()
 	Root() string
 	// Mutate loads config.json, applies change, saves it and reloads the daemon.
 	Mutate(change func(*config.Config) error) error
@@ -366,6 +368,12 @@ func NewHandler(b Backend, token string) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, b.Status())
+	})
+	// The graceful stop where the service manager can only kill (Windows). Answered before the
+	// daemon stops: its exit is what the caller waits for.
+	mux.HandleFunc("POST /v1/shutdown", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, struct{}{})
+		b.Shutdown()
 	})
 	mux.HandleFunc("POST /v1/settings", func(w http.ResponseWriter, r *http.Request) {
 		var settings Settings
@@ -456,6 +464,12 @@ func (c *Client) Reload(ctx context.Context) (Status, error) {
 	err := c.timeout(time.Minute).do(ctx, http.MethodPost, "/v1/reload", &status)
 
 	return status, err
+}
+
+// Shutdown asks the daemon to stop everything it runs and exit. It answers before it has.
+func (c *Client) Shutdown(ctx context.Context) error {
+	var out struct{}
+	return c.do(ctx, http.MethodPost, "/v1/shutdown", &out)
 }
 
 // UpdateSettings changes the given global settings and returns the resulting status.

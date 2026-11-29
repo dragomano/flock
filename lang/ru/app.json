@@ -425,7 +425,6 @@
   "menu.opens_settings_to_services": "Открывает Настройки → Службы",
   "menu.own_db": "Своя БД",
   "menu.quit_flock": "Выйти из Flock",
-  "menu.quit_flock_bar": "Выйти из панели Flock",
   "menu.restart": "Перезапустить",
   "menu.restart_flock": "Перезапустить Flock",
   "menu.restarted": "(перезапущен {0}×)",

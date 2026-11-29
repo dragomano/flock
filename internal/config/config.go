@@ -115,10 +115,13 @@ func (s *Services) SetRunning(id string, on bool) {
 	}
 }
 
-// Site is a directory served as <name>.<tld> and its subdomains (up to MaxDepth levels).
+// Site is a directory served as <name>.<tld>, or as its own Domain, and its subdomains (up to MaxDepth levels).
 type Site struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+	// Domain is the domain the site is served as when it isn't <name>.<tld>, e.g.
+	// "filament.ui-playground.test" for the site filament-ui-playground (see SetDomain).
+	Domain string `json:"domain,omitempty"`
 	// Type is what the site is: TypePHP or TypeNode. Sites stored before types existed have none,
 	// which means TypePHP (see Kind); Load fills it in, so they're saved with it.
 	Type    string `json:"type,omitempty"`
@@ -317,6 +320,9 @@ func (c *Config) Save(root string) error {
 
 // Domain is the primary hostname of a site.
 func (c *Config) Domain(s Site) string {
+	if s.Domain != "" {
+		return s.Domain
+	}
 	return s.Name + "." + c.TLD
 }
 

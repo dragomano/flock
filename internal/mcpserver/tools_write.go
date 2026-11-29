@@ -59,7 +59,7 @@ func (s *server) addWriteTools(srv *mcp.Server) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "link_site",
-		Description: "Serve a project folder as a Flock site at https://<name>.test (by default the project Flock was started in, named after its folder).",
+		Description: "Serve a project folder as a Flock site at https://<name>.test, or at a domain of its own (by default the project Flock was started in, named after its folder).",
 		Annotations: additive(true),
 	}, s.linkSite)
 
@@ -617,6 +617,8 @@ func (s *server) installNode(ctx context.Context, req *mcp.CallToolRequest, vers
 type linkSiteIn struct {
 	Path string `json:"path,omitempty" jsonschema:"the project folder (absolute); defaults to the folder Flock was started in"`
 	Name string `json:"name,omitempty" jsonschema:"the site's name, which makes its domain <name>.test; defaults to the folder's name"`
+	// Domain is for names of more labels, which a name can't give.
+	Domain string `json:"domain,omitempty" jsonschema:"the domain to serve the site as instead, e.g. filament.ui-playground.test (the .test is optional); names the site after it"`
 }
 
 type siteActionOut struct {
@@ -631,7 +633,7 @@ func (s *server) linkSite(ctx context.Context, _ *mcp.CallToolRequest, in linkSi
 	}
 	dir = filepath.Clean(dir)
 
-	if in.Name == "" {
+	if in.Name == "" && in.Domain == "" {
 		if st, err := s.Daemon.Status(ctx); err == nil {
 			for _, site := range st.Sites {
 				if site.Path == dir {
@@ -642,13 +644,18 @@ func (s *server) linkSite(ctx context.Context, _ *mcp.CallToolRequest, in linkSi
 		}
 	}
 
-	st, err := s.Daemon.LinkSite(ctx, dir, in.Name)
+	st, err := s.Daemon.LinkSite(ctx, dir, in.Name, in.Domain)
 	if err != nil {
 		return nil, siteActionOut{}, err
 	}
 	name := config.SiteName(cmpOr(in.Name, filepath.Base(dir)))
+	// A domain names the site after it (see config.SetDomain), so that site is found by its folder and
+	// its domain: the folder alone may be another site's too.
+	domain := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(in.Domain)), ".")
 	for _, site := range st.Sites {
-		if site.Name == name {
+		tld, hasTLD := strings.CutPrefix(site.Domain, domain+".")
+		linked := site.Path == dir && (site.Domain == domain || hasTLD && !strings.Contains(tld, "."))
+		if in.Domain == "" && site.Name == name || in.Domain != "" && linked {
 			info := siteInfoOf(site)
 			msg := fmt.Sprintf("Linked: %s is served at %s.", dir, info.URL)
 			if info.Problem != "" {
@@ -657,7 +664,7 @@ func (s *server) linkSite(ctx context.Context, _ *mcp.CallToolRequest, in linkSi
 			return nil, siteActionOut{Message: msg, Site: &info}, nil
 		}
 	}
-	return nil, siteActionOut{Message: "Linked " + dir + " as " + name + "."}, nil
+	return nil, siteActionOut{Message: "Linked " + dir + " as " + cmpOr(in.Domain, name) + "."}, nil
 }
 
 type proxySiteIn struct {
