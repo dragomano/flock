@@ -384,7 +384,7 @@
         <value>Доступен</value>
     </data>
     <data name="Debugger_BreakpointsInPhpstorm" xml:space="preserve">
-        <value>Точки остановки в PhpStorm</value>
+        <value>Точки останова в PhpStorm</value>
     </data>
     <data name="Debugger_ClientPort" xml:space="preserve">
         <value>Порт клиента</value>
@@ -396,10 +396,10 @@
         <value>Отладка сейчас</value>
     </data>
     <data name="Debugger_DetectBreakpoints" xml:space="preserve">
-        <value>Определять точки остановки PhpStorm</value>
+        <value>Определять точки останова PhpStorm</value>
     </data>
     <data name="Debugger_DetectBreakpointsDescription" xml:space="preserve">
-        <value>Пока в проекте есть точки остановки в PhpStorm, каждый запрос к его сайту отлаживается.</value>
+        <value>Пока в проекте есть точки останова в PhpStorm, каждый запрос к его сайту отлаживается.</value>
     </data>
     <data name="Debugger_DetectRequests" xml:space="preserve">
         <value>Определять запросы Xdebug</value>
@@ -417,7 +417,7 @@
         <value>Начать сеанс</value>
     </data>
     <data name="Debugger_StartSessionDescription" xml:space="preserve">
-        <value>Установите точку остановки в PhpStorm и слушайте отладочные подключения, используйте расширение браузера Xdebug или добавьте ?XDEBUG_TRIGGER=1 в URL. В командной строке запустите `flock debug artisan …`.</value>
+        <value>Установите точку останова в PhpStorm и слушайте отладочные подключения, используйте расширение браузера Xdebug или добавьте ?XDEBUG_TRIGGER=1 в URL. В командной строке запустите `flock debug artisan …`.</value>
     </data>
     <data name="Debugger_Subtitle" xml:space="preserve">
         <value>Проходите по шагам запросы и команды с помощью Xdebug.</value>
@@ -1693,6 +1693,9 @@
     </data>
     <data name="Sites_DevServerFootnote" xml:space="preserve">
         <value>Flock запускает dev-скрипт проекта с его версией Node.js при посещении сайта и останавливает его через 30 минут без посещений.</value>
+    </data>
+    <data name="Sites_DevServerFootnoteRust" xml:space="preserve">
+        <value>Flock собирает приложение и запускает laravel dev при посещении сайта и останавливает его через 30 минут без посещений.</value>
     </data>
     <data name="Sites_DocumentRoot" xml:space="preserve">
         <value>Корневая папка</value>

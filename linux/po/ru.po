@@ -269,7 +269,7 @@ msgid "debugger.debugging_now"
 msgstr "Отладка сейчас"
 
 msgid "debugger.detect_breakpoints"
-msgstr "Определять точки остановки PhpStorm"
+msgstr "Определять точки останова PhpStorm"
 
 msgid "debugger.detect_requests"
 msgstr "Определять запросы Xdebug"
@@ -284,13 +284,13 @@ msgid "debugger.start_session"
 msgstr "Начать сеанс"
 
 msgid "debugger.start_session_description"
-msgstr "Установите точку остановки в PhpStorm и слушайте отладочные подключения, используйте расширение браузера Xdebug или добавьте ?XDEBUG_TRIGGER=1 в URL. В командной строке запустите `flock debug artisan …`."
+msgstr "Установите точку останова в PhpStorm и слушайте отладочные подключения, используйте расширение браузера Xdebug или добавьте ?XDEBUG_TRIGGER=1 в URL. В командной строке запустите `flock debug artisan …`."
 
 msgid "debugger.subtitle"
 msgstr "Проходите по шагам запросы и команды с помощью Xdebug."
 
 msgid "debugger.xdebug_loads_only_for_requests"
-msgstr "Xdebug загружается только для запросов, которые его запрашивают, поэтому всё остальное остаётся быстрым. Пока в проекте есть точки остановки в PhpStorm, каждый запрос к его сайту отлаживается."
+msgstr "Xdebug загружается только для запросов, которые его запрашивают, поэтому всё остальное остаётся быстрым. Пока в проекте есть точки останова в PhpStorm, каждый запрос к его сайту отлаживается."
 
 msgid "dumps.capture_description"
 msgstr "Отключите, чтобы снова видеть дампы на странице."
@@ -1404,6 +1404,9 @@ msgstr "По умолчанию ({tool} {version})"
 
 msgid "sites.dev_server"
 msgstr "Сервер разработки"
+
+msgid "sites.dev_server_footnote_rust"
+msgstr "Flock собирает приложение и запускает laravel dev при посещении сайта и останавливает его через 30 минут без посещений."
 
 msgid "sites.document_root"
 msgstr "Корневая папка"
