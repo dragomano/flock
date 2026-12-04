@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,10 +18,13 @@ import (
 	"flock/internal/config"
 	"flock/internal/ports"
 	"flock/internal/supervisor"
+	"flock/internal/web"
 )
 
 // A Node.js site's dev server (`npm run dev`) runs from the site's first request on: the web server
 // tells the daemon of every request (see web.WakeFunc), which starts the server when it doesn't run.
+// A Laravel for Rust site is run the same way, with `laravel dev` (its web server, queue worker and
+// Vite) as the dev server: what is named node here holds for both.
 
 // Node.js sites get a loopback port from this range: the one their name hashes to while it's
 // free, so a site keeps its port across restarts without it being stored.
@@ -31,6 +35,23 @@ const (
 
 // nodeCommand runs the project's dev script; npm passes what follows -- to it.
 const nodeCommand = "npm run dev -- --port "
+
+// rustCommand runs a Laravel for Rust app's development processes: its web server (rebuilt and
+// restarted when the code changes), a queue worker and Vite. The web server takes its address
+// from SERVER_HOST and SERVER_PORT.
+const rustCommand = "laravel dev"
+
+// rustShell is what Flock runs for rustCommand: the app is built first, by a cargo of its own
+// whose output says how far the build is (laravel dev's two builds, the server's and the quiet
+// queue worker's, wait for each other, so either may be the one that compiles, unseen). The lines
+// Flock prints mark where a run and its laravel dev begin in the log (see rustBuild). A failed
+// build goes on to laravel dev all the same: it rebuilds when the code changes.
+func rustShell() string {
+	if runtime.GOOS == "windows" {
+		return "echo " + rustBuildMarker + "& cargo build& echo " + rustStartMarker + "& " + rustCommand
+	}
+	return "echo '" + rustBuildMarker + "'; cargo build; echo '" + rustStartMarker + "'; " + rustCommand
+}
 
 // A dev server goes back to sleep once nothing has used it for nodeIdle: no request and no open
 // connection (a tab with the app open keeps its hot-reload WebSocket), and no share. It's checked
@@ -50,20 +71,43 @@ type nodeRuns struct {
 	active map[string]time.Time       // when a request last came or ended
 	// idleAfter is how long a server may go unused before it sleeps (see sleepNodeSites).
 	idleAfter time.Duration
+	// started is when each awake site's server was started; builds caches what its build is doing
+	// (see rustWaking).
+	started map[string]time.Time
+	builds  map[string]rustBuildSeen
 }
 
 // wake marks a site's server as to run, and as used now. It reports whether it was asleep.
 func (r *nodeRuns) wake(site string) bool {
 	if r.awake == nil {
 		r.awake, r.open, r.active = map[string]bool{}, map[string]int{}, map[string]time.Time{}
+		r.started, r.builds = map[string]time.Time{}, map[string]rustBuildSeen{}
 	}
 	asleep := !r.awake[site]
+	if asleep {
+		r.started[site] = time.Now()
+	}
 	r.awake[site], r.active[site] = true, time.Now()
 	return asleep
 }
 
-// nodeProcess is the name of a Node.js site's dev server and of its log.
-func nodeProcess(site string) string { return "node-" + site }
+// devProcess is the name of a site's dev server and of its log: node-<site>, or rust-<site>.
+func devProcess(site config.Site) string {
+	if site.Kind() == config.TypeRust {
+		return "rust-" + site.Name
+	}
+	return "node-" + site.Name
+}
+
+// process is the name of the dev server of a site of the last reload (see devProcess).
+func (r *nodeRuns) process(site string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if spec, ok := r.specs[site]; ok {
+		return spec.Name
+	}
+	return "node-" + site
+}
 
 // preferredNodePort is the port a site's name hashes to.
 func preferredNodePort(site string) int {
@@ -80,7 +124,7 @@ func (d *daemon) nodePort(site string, taken map[int]bool) int {
 	r.mu.Lock()
 	current := r.ports[site]
 	r.mu.Unlock()
-	if current != 0 && !taken[current] && (d.procUp(nodeProcess(site)) || ports.Free("127.0.0.1", current)) {
+	if current != 0 && !taken[current] && (d.procUp(r.process(site)) || ports.Free("127.0.0.1", current)) {
 		return current
 	}
 	start := preferredNodePort(site)
@@ -95,10 +139,25 @@ func (d *daemon) nodePort(site string, taken map[int]bool) int {
 
 // nodeSpec is a Node.js site's dev server, on the Node.js version the site uses (node). Its whole
 // tree is stopped with it: npm's child holds the port. The shims on PATH pick that version for npm.
-func (d *daemon) nodeSpec(cfg *config.Config, site config.Site, port int, node string) supervisor.Spec {
+//
+// A Rust site's is `laravel dev` instead, told its address through the environment, which wins
+// over the project's .env: origin (the URL the site is served at) is its APP_URL, so the app's
+// URLs and Vite's allowed origins are the site's.
+func (d *daemon) nodeSpec(cfg *config.Config, site config.Site, port int, node, origin string) supervisor.Spec {
 	d.mu.Lock()
 	restart := d.restarts[site.Name]
 	d.mu.Unlock()
+	if site.Kind() == config.TypeRust {
+		env := d.commandEnv([]string{cfg.Domain(site)}, "")
+		env = append(env, "SERVER_HOST=127.0.0.1", "SERVER_PORT="+strconv.Itoa(port), "APP_URL="+origin, "FLOCK_NODE="+node)
+		if restart > 0 {
+			env = append(env, "FLOCK_RESTART="+strconv.Itoa(restart))
+		}
+		return supervisor.Spec{
+			Name: devProcess(site), Shell: rustShell(), Dir: site.Path, Tree: true, Env: env,
+			LogFile: filepath.Join(d.root, "log", devProcess(site)+".log"),
+		}
+	}
 	// Only the site's own domain (and its subdomains) for Vite's allowed hosts: Vite before 8 takes
 	// the variable as one name, so a list would match none. An alias needs server.allowedHosts.
 	env := d.commandEnv([]string{cfg.Domain(site)}, "http://localhost:"+strconv.Itoa(port))
@@ -114,8 +173,8 @@ func (d *daemon) nodeSpec(cfg *config.Config, site config.Site, port int, node s
 		command += " --hostname 127.0.0.1"
 	}
 	return supervisor.Spec{
-		Name: nodeProcess(site.Name), Shell: command, Dir: site.Path, Tree: true, Env: env,
-		LogFile: filepath.Join(d.root, "log", nodeProcess(site.Name)+".log"),
+		Name: devProcess(site), Shell: command, Dir: site.Path, Tree: true, Env: env,
+		LogFile: filepath.Join(d.root, "log", devProcess(site)+".log"),
 	}
 }
 
@@ -161,15 +220,22 @@ func (r *nodeRuns) isAwake(site string) bool {
 
 // wakeNode implements web.WakeFunc: it starts a Node.js site's dev server when it doesn't run.
 // The web server calls it for every request, so it only starts the server in the background.
-func (d *daemon) wakeNode(site string) (string, string, func()) {
+func (d *daemon) wakeNode(site string) (web.Waking, func()) {
 	if runningAsRoot() {
-		return api.NodeFailed, "Flock runs as root here, and doesn't run a project's dev server with root's rights", nil
+		return web.Waking{State: api.NodeFailed, Problem: "Flock runs as root here, and doesn't run a project's dev server with root's rights"}, nil
 	}
 	r := &d.node
 	r.mu.Lock()
-	if _, known := r.specs[site]; !known {
+	spec, known := r.specs[site]
+	if !known {
 		r.mu.Unlock()
-		return "", "", nil
+		return web.Waking{}, nil
+	}
+	rustSite := strings.HasPrefix(spec.Name, "rust-")
+	// While Flock installs Rust and the Laravel CLI, there is nothing to start the app with yet.
+	if seconds, installing := d.rustInstalling(); rustSite && installing {
+		r.mu.Unlock()
+		return web.Waking{State: api.NodeStarting, Phase: web.PhaseInstalling, Elapsed: seconds}, nil
 	}
 	asleep := r.wake(site)
 	r.open[site]++
@@ -186,10 +252,14 @@ func (d *daemon) wakeNode(site string) (string, string, func()) {
 	}
 	if asleep {
 		go d.startNode(site)
-		return api.NodeStarting, "", done
+		return web.Waking{State: api.NodeStarting}, done
 	}
 	state, problem := d.nodeState(site, false)
-	return state, problem, done
+	waking := web.Waking{State: state, Problem: problem}
+	if rustSite && state == api.NodeStarting {
+		d.rustWaking(site, spec, &waking)
+	}
+	return waking, done
 }
 
 // sleepNodeSites puts the dev servers nothing used for idleAfter back to sleep, checking every
@@ -246,9 +316,10 @@ func (d *daemon) sleepNode(site string, whenIdle bool) {
 	}
 	delete(r.awake, site)
 	r.mu.Unlock()
+	process := r.process(site)
 	keep := map[string]bool{}
 	for _, name := range d.procs.Running() {
-		keep[name] = name != nodeProcess(site)
+		keep[name] = name != process
 	}
 	d.procs.Retain(keep)
 }
@@ -266,8 +337,8 @@ func (d *daemon) StopSite(name string) error {
 	switch {
 	case !ok:
 		return fmt.Errorf("%w: no site named %s", api.ErrInvalidRequest, name)
-	case site.Kind() != config.TypeNode:
-		return fmt.Errorf("%w: %s isn't a Node.js app: its server runs while Flock does", api.ErrInvalidRequest, name)
+	case !site.DevServer():
+		return fmt.Errorf("%w: %s has no dev server: its server runs while Flock does", api.ErrInvalidRequest, name)
 	}
 	d.sleepNode(name, false)
 	return nil
@@ -293,8 +364,9 @@ func (d *daemon) nodeState(site string, answering bool) (string, string) {
 	if !d.node.isAwake(site) {
 		return api.NodeSleeping, ""
 	}
+	process := d.node.process(site)
 	for _, p := range d.procs.Status() {
-		if p.Name != nodeProcess(site) {
+		if p.Name != process {
 			continue
 		}
 		switch {
@@ -339,7 +411,8 @@ func (d *daemon) liveNodeSites(sites []api.SiteStatus) {
 	}
 }
 
-// nodeSiteProblem is what keeps a Node.js site from starting, found on reload.
+// nodeSiteProblem is what keeps a Node.js site from starting, found on reload (a Rust site has
+// rustSiteProblem).
 func nodeSiteProblem(site config.Site) string {
 	if runningAsRoot() {
 		return "Flock runs as root here, and doesn't run a project's dev server with root's rights"

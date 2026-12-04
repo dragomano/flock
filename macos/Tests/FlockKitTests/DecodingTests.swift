@@ -271,7 +271,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
     """)
 
     let web = status.sites[0]
-    #expect(web.type == .node && web.isNode)
+    #expect(web.type == .node && web.hasDevServer)
     let server = try #require(web.nodeServer)
     #expect(server.state == .running && server.port == 22417 && server.log == "node-web" && server.problem == nil)
     #expect(server.command == "npm run dev -- --port 22417")
@@ -280,7 +280,7 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
 
     // A PHP site, and one from a daemon before types: PHP, without a dev server.
     #expect(status.sites[2].type == .php && status.sites[2].nodeServer == nil)
-    #expect(status.sites[3].type == .php && !status.sites[3].isNode)
+    #expect(status.sites[3].type == .php && !status.sites[3].hasDevServer)
 }
 
 @Test func decodesAProxysCommand() throws {

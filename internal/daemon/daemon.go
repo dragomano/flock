@@ -80,6 +80,10 @@ type daemon struct {
 	php       *php.Manager
 	// binaries is the manifest of prebuilt packages for the configured channel, shared by the managers.
 	binaries *binaries.Catalog
+	// rust is the install of Rust and the Laravel CLI for the first Laravel for Rust site.
+	rust rustInstall
+	// laravel keeps the Laravel CLI installed and current.
+	laravel laravelCLI
 	// frankenphp installs FrankenPHP builds; restarts counts RestartSite calls per site (see
 	// frankenphp.Site.Restart), reverbRestarts RestartReverb calls (see reverb.Site.Restart).
 	frankenphp     *frankenphp.Manager
@@ -332,6 +336,9 @@ func Run(ctx context.Context, cfg Config) error {
 	// The first run installs the default PHP and Node.js once a manifest arrives (reload already
 	// started it from the cached one).
 	d.binaries.OnChange(d.ensureDefaults)
+	// The Laravel CLI comes with Flock too, and is kept at the newest the channel has.
+	d.binaries.OnChange(d.ensureLaravelCLI)
+	d.ensureLaravelCLI()
 
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
@@ -671,7 +678,8 @@ func (d *daemon) reload() error {
 
 	// shareable are the served sites a share can serve: their document root and PHP version, or a
 	// Node.js app's dev server and the origin it's served at.
-	type shareable struct{ root, version, node, domain, origin string }
+	// public is set for a Rust app, whose share is guarded as a PHP site's is (see web.Share).
+	type shareable struct{ root, version, node, domain, origin, public string }
 	shareables := map[string]shareable{}
 
 	sites := cfg.AllSites()
@@ -716,14 +724,14 @@ func (d *daemon) reload() error {
 		}
 
 		status.Type = site.Kind()
-		if site.Kind() == config.TypeNode {
+		if site.DevServer() {
 			// Served by its dev server, which the first request starts (see wakeNode).
 			port := d.nodePort(site.Name, takenPorts)
 			takenPorts[port] = true
-			spec := d.nodeSpec(cfg, site, port, nodeVersion.Version)
+			spec := d.nodeSpec(cfg, site, port, nodeVersion.Version, scheme+"://"+domain+portSuffix(scheme, cfg))
 			nodeSpecs[site.Name], nodePorts[site.Name] = spec, port
 			status.Server, status.Worker, status.OctaneAvailable, status.ReverbAvailable, status.PHP = "", "", false, false, ""
-			status.NodeServer = &api.SiteNodeServer{State: api.NodeSleeping, Port: port, Command: spec.Shell, Log: spec.Name, Problem: nodeSiteProblem(site)}
+			status.NodeServer = &api.SiteNodeServer{State: api.NodeSleeping, Port: port, Command: devCommand(site, spec), Log: spec.Name, Problem: d.devSiteProblem(site, spec.Env)}
 			if d.node.isAwake(site.Name) && !runningAsRoot() {
 				d.procs.Ensure(spec)
 				keep[spec.Name] = true
@@ -735,7 +743,11 @@ func (d *daemon) reload() error {
 				}
 			}
 			status.URL = scheme + "://" + domain + portSuffix(scheme, cfg)
-			shareables[site.Name] = shareable{node: ws.Proxy, domain: domain, origin: scheme + "://" + domain + portSuffix(scheme, cfg)}
+			sh := shareable{node: ws.Proxy, domain: domain, origin: scheme + "://" + domain + portSuffix(scheme, cfg)}
+			if site.Kind() == config.TypeRust {
+				sh.public = filepath.Join(site.Path, "public")
+			}
+			shareables[site.Name] = sh
 			webSites = append(webSites, ws)
 			domains = append(append(domains, domain), served...)
 			statuses = append(statuses, status)
@@ -913,7 +925,7 @@ func (d *daemon) reload() error {
 				continue
 			}
 			if info.node != "" {
-				shares = append(shares, web.Share{Port: s.Port, Proxy: info.node, Domain: info.domain, Origin: info.origin, Node: s.Site})
+				shares = append(shares, web.Share{Port: s.Port, Proxy: info.node, Domain: info.domain, Origin: info.origin, Node: s.Site, Public: info.public, Debug: s.Debug})
 				continue
 			}
 			upstreams, err := pool(info.version)

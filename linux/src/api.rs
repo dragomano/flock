@@ -1186,7 +1186,7 @@ pub struct SiteStatus {
     /// Reverb installed.
     pub reverb: Option<SiteReverb>,
     pub reverb_available: bool,
-    /// php or node; older daemons send none, which means php.
+    /// php, node or rust; older daemons send none, which means php.
     #[serde(rename = "type")]
     pub kind: String,
     /// A Node.js site's dev server.
@@ -1197,9 +1197,9 @@ pub struct SiteStatus {
 }
 
 impl SiteStatus {
-    /// A Node.js app whose dev server Flock runs, rather than a PHP site.
-    pub fn is_node(&self) -> bool {
-        self.kind == "node"
+    /// A Node.js or Rust app whose dev server Flock runs, rather than a PHP site.
+    pub fn has_dev_server(&self) -> bool {
+        matches!(self.kind.as_str(), "node" | "rust")
     }
 
     pub fn shared(&self) -> bool {
@@ -1721,7 +1721,7 @@ mod tests {
             {"name":"acme","domain":"acme.test","path":"/home/a/acme","php":"8.4"}]}"#;
         let status: Status = serde_json::from_str(json).unwrap();
         let web = &status.sites[0];
-        assert!(web.is_node());
+        assert!(web.has_dev_server());
         let server = web.node_server.as_ref().unwrap();
         assert_eq!(server.text(), "Running on port 22080");
         assert!(server.live() && server.note().is_none());
@@ -1732,7 +1732,7 @@ mod tests {
         let sleeping = SiteNodeServer { state: "sleeping".to_owned(), ..Default::default() };
         assert_eq!(sleeping.text(), "Sleeping · starts on the next visit");
         // An older daemon's site has no type: PHP.
-        assert!(!status.sites[2].is_node());
+        assert!(!status.sites[2].has_dev_server());
         assert!(status.sites[2].node_server.is_none());
         let change = SiteChange { kind: Some("node".to_owned()), ..Default::default() };
         assert_eq!(serde_json::to_value(change).unwrap(), serde_json::json!({ "type": "node" }));

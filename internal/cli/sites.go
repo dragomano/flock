@@ -103,7 +103,9 @@ func newLinkCommand() *cobra.Command {
 				scheme = "https"
 			}
 			cmd.Printf("linked %s → %s://%s\n", cwd, scheme, s.cfg.Domain(site))
-			if stored, _ := s.cfg.FindSite(site.Name); stored.Kind() == config.TypeNode {
+			if stored, _ := s.cfg.FindSite(site.Name); stored.Kind() == config.TypeRust {
+				cmd.Printf("%s is a Laravel for Rust app: Flock starts its dev server (laravel dev) on the first visit\n", site.Name)
+			} else if stored.Kind() == config.TypeNode {
 				cmd.Printf("%s is a Node.js app: Flock starts its dev server (npm run dev) on the first visit\n", site.Name)
 			} else if r := project.RootFor(&site); r.State != "" {
 				printRoot(cmd, site.Name, site.Path, r)
@@ -284,7 +286,8 @@ func newSecureCommand(on bool) *cobra.Command {
 			}
 			url := scheme + "://" + s.cfg.Domain(site)
 			cmd.Printf("%s → %s\n", site.Name, url)
-			if appURL := envValue(filepath.Join(site.Path, ".env"), "APP_URL"); appURL != "" && appURL != url {
+			// A Rust app is given its address by Flock, whatever its .env says.
+			if appURL := envValue(filepath.Join(site.Path, ".env"), "APP_URL"); appURL != "" && appURL != url && site.Kind() != config.TypeRust {
 				cmd.Printf("hint: set APP_URL=%s in .env (it is %s) — Laravel's URLs and Vite's HTTPS dev server use it\n", url, appURL)
 			}
 			return nil

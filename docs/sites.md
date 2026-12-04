@@ -167,7 +167,7 @@ Site options such as `tls` and `handle_errors` aren't supported, and neither is 
 flock sites
 ```
 
-This lists every linked and parked site with its PHP version (its Node.js version for a Node.js app), URL and path, and every proxy with its URL and upstream.
+This lists every linked and parked site with its PHP version (its Node.js version for a Node.js app, "Rust" for a Rust app), URL and path, and every proxy with its URL and upstream.
 :::
 
 ## Document root

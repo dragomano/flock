@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,7 +19,82 @@ import (
 	"flock/internal/node"
 	"flock/internal/php"
 	"flock/internal/postgres"
+	"flock/internal/rust"
 )
+
+// rustMissingError reports that a Rust shim (cargo, rustc, ...) or the laravel one found neither
+// Flock's toolchain and Laravel CLI nor another on PATH.
+type rustMissingError struct{ tool string }
+
+func (e *rustMissingError) Error() string {
+	if e.tool == rust.CLITool {
+		return "the Laravel CLI is not installed (install it with `flock rust install`)"
+	}
+	return "Rust is not installed (install it with `flock rust install`)"
+}
+
+// laravelCLIEnv is set for what Flock's laravel shim runs: a Rust shim under it (the cargo that
+// `laravel new --rust` or an app's command runs) installs Rust without asking, with or without a
+// terminal, as the person asked for a Rust app.
+const laravelCLIEnv = "FLOCK_LARAVEL_CLI"
+
+// installMissingRust installs, without asking, what a shim found missing (err) when that is the
+// Laravel CLI (small, and Flock's to keep: the daemon installs it too, see ensureLaravelCLI) or
+// Rust for the Laravel CLI. It reports whether it installed something.
+func installMissingRust(ctx context.Context, s *state, err error) (bool, error) {
+	var rustErr *rustMissingError
+	if !errors.As(err, &rustErr) {
+		return false, nil
+	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+	defer stop()
+	if rustErr.tool == rust.CLITool {
+		return true, installRustPackages(ctx, s, os.Stderr, rust.CLI)
+	}
+	if os.Getenv(laravelCLIEnv) == "" {
+		return false, nil
+	}
+	return true, installRustPackages(ctx, s, os.Stderr, rust.Toolchain)
+}
+
+// installRust installs the Rust toolchain and the Laravel CLI, whichever is missing: an app made
+// with `laravel new` is compiled right away, so one comes with the other.
+func installRust(ctx context.Context, s *state, out io.Writer) error {
+	return installRustPackages(ctx, s, out, rust.Toolchain, rust.CLI)
+}
+
+// installRustPackages installs or updates the given ones of rust.Toolchain and rust.CLI.
+func installRustPackages(ctx context.Context, s *state, out io.Writer, packages ...string) error {
+	installer := &rust.Installer{Root: s.root, Catalog: s.binaries()}
+	for _, pkg := range []struct{ name, label string }{{rust.Toolchain, "Rust"}, {rust.CLI, "the Laravel CLI"}} {
+		if !slices.Contains(packages, pkg.name) {
+			continue
+		}
+		// Someone's own Rust (rustup) is used as it is.
+		if own := rust.UserTool(os.Getenv("PATH"), filepath.Join(s.root, "bin"), "cargo"); pkg.name == rust.Toolchain && own != "" {
+			fmt.Fprintf(out, "using the Rust that is installed already (%s)\n", own)
+			continue
+		}
+		before := rust.Installed(s.root, pkg.name)
+		if before == "" {
+			fmt.Fprintf(out, "downloading %s…\n", pkg.label)
+		}
+		v, err := installer.Install(ctx, pkg.name)
+		if ctx.Err() != nil {
+			return fmt.Errorf("canceled — %s was not installed", pkg.label)
+		}
+		if err != nil {
+			return err
+		}
+		if v != before {
+			fmt.Fprintf(out, "installed %s %s\n", pkg.label, v)
+		}
+	}
+	if slices.Contains(packages, rust.Toolchain) && !rust.HasCompiler() {
+		fmt.Fprintf(out, "Rust builds with the system's C compiler, which isn't installed: %s.\n", rust.CompilerHint())
+	}
+	return nil
+}
 
 // phpMissingError reports that the PHP version a project (or the default) needs isn't installed.
 type phpMissingError struct{ minor string }
@@ -72,6 +149,7 @@ var (
 func offerInstall(ctx context.Context, s *state, err error) (bool, error) {
 	var phpErr *phpMissingError
 	var nodeErr *node.NotInstalledError
+	var rustErr *rustMissingError
 	var question string
 	var install func(ctx context.Context) error
 
@@ -93,6 +171,13 @@ func offerInstall(ctx context.Context, s *state, err error) (bool, error) {
 	case errors.As(err, &nodeErr):
 		question = fmt.Sprintf("Node.js %s isn't installed. Download and install it now?", nodeErr.Spec)
 		install = func(ctx context.Context) error { return installNode(ctx, s, nodeErr.Spec, os.Stderr) }
+
+	case errors.As(err, &rustErr):
+		question = "Rust isn't installed. Download and install it now?"
+		if v, ok := rust.Latest(s.binaries().Manifest(), rust.Toolchain); ok && v.Size > 0 {
+			question = fmt.Sprintf("Rust isn't installed. Download Rust %s (%d MB) and install it now?", v.Version, v.Size>>20)
+		}
+		install = func(ctx context.Context) error { return installRust(ctx, s, os.Stderr) }
 
 	// Valkey speaks Redis' protocol, and its valkey-cli is the same as redis-cli.
 	case errors.Is(err, errRedisMissing):

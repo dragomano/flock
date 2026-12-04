@@ -351,6 +351,8 @@ internal sealed partial class DevServerSectionViewModel(ISiteDetailHost host, Ou
     /// <summary>What's wrong, unless the state already says it.</summary>
     public string Problem => server is { State: not Status.NodeServerState.Failed } ? server.Problem : "";
     public string Command => server?.Command ?? "";
+    /// <summary>What Flock runs and when: a Rust app's is laravel dev, not the project's dev script.</summary>
+    public string Footnote => site.Type == Status.SiteType.Rust ? Strings.Sites_DevServerFootnoteRust : Strings.Sites_DevServerFootnote;
     public bool CanStart => server?.CanStart == true;
     public bool CanStop => server?.CanStop == true;
     public bool CanRestart => server?.CanRestart == true;
@@ -361,7 +363,7 @@ internal sealed partial class DevServerSectionViewModel(ISiteDetailHost host, Ou
     public void Update(Status.Site value)
     {
         site = value;
-        server = value.IsNode ? value.NodeServer : null;
+        server = value.HasDevServer ? value.NodeServer : null;
         Refresh();
     }
 

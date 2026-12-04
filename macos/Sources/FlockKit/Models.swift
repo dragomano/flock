@@ -120,13 +120,15 @@ public struct Status: Decodable, Sendable, Equatable {
         case php
         /// A Node.js app whose dev server Flock runs.
         case node
+        /// A Laravel for Rust app, whose `laravel dev` Flock runs as its dev server.
+        case rust
 
         public init(from decoder: Decoder) throws {
             self = SiteType(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .php
         }
     }
 
-    /// A Node.js site's dev server, which Flock starts on the site's first request.
+    /// A Node.js or Rust site's dev server, which Flock starts on the site's first request.
     public struct SiteNodeServer: Decodable, Sendable, Equatable {
         public var state: State
         public var port: Int
@@ -234,14 +236,14 @@ public struct Status: Decodable, Sendable, Equatable {
         public var branch: String
         /// How Flock set the worktree up; nil when it hasn't.
         public var worktree: WorktreeSetup?
-        /// A PHP site or a Node.js app; a Node.js app has `nodeServer` instead of the PHP settings.
+        /// A PHP site, or a Node.js or Rust app, which has `nodeServer` instead of the PHP settings.
         public var type: SiteType
         public var nodeServer: SiteNodeServer?
 
         public var id: String { name }
 
-        /// A Node.js app, served by its dev server.
-        public var isNode: Bool { type == .node }
+        /// A Node.js or Rust app, served by its dev server.
+        public var hasDevServer: Bool { type != .php }
 
         /// The site is reachable at a public share URL right now.
         public var shared: Bool { share?.state == .running }

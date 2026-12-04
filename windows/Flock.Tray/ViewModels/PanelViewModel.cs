@@ -369,8 +369,13 @@ public sealed class PanelSiteRow(PanelSiteValue value) : ObservableObject
     public bool HasUrl => Url is not null;
     public string SiteTooltip => Url ?? Problem ?? Path;
     public string SecurityGlyph => Secured ? "\uE72E" : "\uE774";
-    /// <summary>What runs the site: "PHP 8.4", or "Node.js 22" for a Node.js app.</summary>
-    public string PhpLabel => current.IsNode ? $"Node.js {current.Node}" : $"PHP {Php}";
+    /// <summary>What runs the site: "PHP 8.4", "Node.js 22" for a Node.js app, or "Rust".</summary>
+    public string PhpLabel => current.Type switch
+    {
+        Status.SiteType.Node => $"Node.js {current.Node}",
+        Status.SiteType.Rust => "Rust",
+        _ => $"PHP {Php}",
+    };
     public string WorkerLabel => Worker == Status.SiteServer.Octane ? "Octane" : "FrankenPHP";
     public string ShareTooltip => Localization.Format(Strings.Menu_SharedAt, ShareUrl);
     public Visibility ProblemVisibility => Problem is not null ? Visibility.Visible : Visibility.Collapsed;

@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,5 +67,46 @@ func TestWildcardNoteMentionsTheHostsFileOnlyOnWindows(t *testing.T) {
 	hosts := strings.Contains(out.String(), "hosts file")
 	if hosts != (runtime.GOOS == "windows") || !strings.Contains(out.String(), "something is off") {
 		t.Fatalf("on %s: %q", runtime.GOOS, out.String())
+	}
+}
+
+func TestTheLaravelShimRunsOnlyFlocksLaravelCLI(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	s := &state{root: root, cfg: withDefaults()}
+	exe := ""
+	if runtime.GOOS == "windows" {
+		exe = ".exe"
+	}
+	write := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Another laravel on PATH (Composer's installer) isn't run in its place: it knows no Rust apps.
+	write(filepath.Join(other, "laravel"+exe))
+	t.Setenv("PATH", filepath.Join(root, "bin")+string(os.PathListSeparator)+other)
+	t.Setenv("CARGO_HOME", t.TempDir())
+
+	var missing *rustMissingError
+	if _, _, _, err := resolveTool(s, t.TempDir(), "laravel", []string{"new"}); !errors.As(err, &missing) || missing.tool != "laravel" {
+		t.Fatalf("laravel without Flock's Laravel CLI: %v", err)
+	}
+	// Rust is only installed without asking for the Laravel CLI.
+	t.Setenv(laravelCLIEnv, "")
+	if _, _, _, err := resolveTool(s, t.TempDir(), "cargo", nil); !errors.As(err, &missing) {
+		t.Fatalf("cargo without Rust: %v", err)
+	} else if installed, installErr := installMissingRust(context.Background(), s, err); installed || installErr != nil {
+		t.Fatalf("Rust was installed for a plain cargo: %v, %v", installed, installErr)
+	}
+
+	cli := filepath.Join(root, "laravel-cli", "0.3.0", "laravel"+exe)
+	write(cli)
+	path, argv, env, err := resolveTool(s, t.TempDir(), "laravel", []string{"new", "app", "--rust"})
+	if err != nil || path != cli || len(argv) != 4 || !slices.Contains(env, laravelCLIEnv+"=1") {
+		t.Fatalf("laravel: %q %v %v %v", path, argv, env, err)
 	}
 }

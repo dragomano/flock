@@ -37,6 +37,9 @@ use crate::model::AppModel;
 use crate::prefs;
 use crate::ui;
 
+/// The site types (the API's values), in the order of the type picker's rows.
+const SITE_KINDS: [&str; 3] = ["php", "node", "rust"];
+
 #[derive(Clone)]
 pub struct SitesPane(Rc<Inner>);
 
@@ -448,7 +451,7 @@ impl Inner {
         groups.push(self.site_group(site, &status).upcast());
         groups.push(self.share_group(site).upcast());
         groups.push(self.versions_group(site, &config).upcast());
-        if let Some(server) = site.node_server.as_ref().filter(|_| site.is_node()) {
+        if let Some(server) = site.node_server.as_ref().filter(|_| site.has_dev_server()) {
             groups.push(self.dev_server_group(site, server).upcast());
             groups.push(self.output.show(&server.log, server.live()));
         } else {
@@ -493,7 +496,7 @@ impl Inner {
         let path = site.path.clone();
         folder.connect_clicked(move |b| launch_file(b, &path));
         actions.append(&folder);
-        if !site.is_node() {
+        if !site.has_dev_server() {
             let extensions = icon_button("application-x-addon-symbolic", tr!("sites.php_extensions"));
             let (this, s) = (self.clone(), site.clone());
             extensions.connect_clicked(move |_| this.show_extensions(&s));
@@ -524,15 +527,15 @@ impl Inner {
     }
 
     fn site_group(self: &Rc<Self>, site: &SiteStatus, status: &Status) -> adw::PreferencesGroup {
-        let group = group(tr!("sites.site"), if site.is_node() { "" } else { tr!("sites.document_root_is_the_folder") });
+        let group = group(tr!("sites.site"), if site.has_dev_server() { "" } else { tr!("sites.document_root_is_the_folder") });
         let kind = adw::ComboRow::builder()
             .title(tr!("sites.type"))
-            .model(&gtk::StringList::new(&["PHP", "Node.js"]))
-            .selected(u32::from(site.is_node()))
+            .model(&gtk::StringList::new(&["PHP", "Node.js", "Rust"]))
+            .selected(SITE_KINDS.iter().position(|kind| *kind == site.kind).unwrap_or(0) as u32)
             .build();
         let (this, name) = (self.clone(), site.name.clone());
         kind.connect_selected_notify(move |row| {
-            let kind = if row.selected() == 1 { "node" } else { "php" };
+            let kind = SITE_KINDS.get(row.selected() as usize).copied().unwrap_or("php");
             this.change(&name, SiteChange { kind: Some(kind.to_owned()), ..Default::default() });
         });
         group.add(&kind);
@@ -591,7 +594,7 @@ impl Inner {
             );
         }
 
-        if site.is_node() {
+        if site.has_dev_server() {
             return group;
         }
         group.add(&self.root_row(site));
@@ -884,7 +887,7 @@ impl Inner {
         let php: Vec<String> = config.php.iter().flatten().map(|p| p.version.clone()).collect();
         let mut node: Vec<String> = config.node.iter().flatten().map(|v| major(v)).collect();
         node.dedup();
-        if !site.is_node() {
+        if !site.has_dev_server() {
             let (this, name) = (self.clone(), site.name.clone());
             group.add(&version_row(
                 "PHP",
@@ -908,7 +911,7 @@ impl Inner {
             &node,
             move |v| this.change(&name, SiteChange { node: Some(v), ..Default::default() }),
         ));
-        if !site.is_node() && site.php_source == "isolated" && !site.php_pinned.is_empty() && site.php_pinned != site.php {
+        if !site.has_dev_server() && site.php_source == "isolated" && !site.php_pinned.is_empty() && site.php_pinned != site.php {
             let file = file_name(&site.php_file);
             let row = adw::ActionRow::builder()
                 .title(glib::markup_escape_text(&tr!(
@@ -1120,7 +1123,8 @@ impl Inner {
 
     /// A Node.js site's dev server: its state with Start, Stop and Restart, and the command it runs.
     fn dev_server_group(self: &Rc<Self>, site: &SiteStatus, server: &SiteNodeServer) -> adw::PreferencesGroup {
-        let group = group(tr!("sites.server"), tr!("sites.flock_runs_the_projects_dev"));
+        let footnote = if site.kind == "rust" { tr!("sites.dev_server_footnote_rust") } else { tr!("sites.flock_runs_the_projects_dev") };
+        let group = group(tr!("sites.server"), footnote);
         let mut subtitle = server.text();
         if let Some(note) = server.note() {
             subtitle.push('\n');
@@ -1193,10 +1197,10 @@ impl Inner {
     fn pin_menu(self: &Rc<Self>, site: &SiteStatus) -> gtk::MenuButton {
         let node = major(&site.node);
         let node_file = if site.node_pinned_here() { file_name(&site.node_file) } else { ".nvmrc".to_owned() };
-        let can_pin_php = !site.is_node() && !(site.php_source == "project" && site.php_pinned_here());
+        let can_pin_php = !site.has_dev_server() && !(site.php_source == "project" && site.php_pinned_here());
         let can_pin_node = !node.is_empty() && !(site.node_source == "project" && site.node_pinned_here());
         let state = site.root_state.clone().unwrap_or_default();
-        let can_pin_root = !site.is_node() && (state.is_empty() || state == "empty") && site.root_source != "project";
+        let can_pin_root = !site.has_dev_server() && (state.is_empty() || state == "empty") && site.root_source != "project";
         let mut items: Vec<MenuItem> = Vec::new();
         let s = site.clone();
         let pin = {
@@ -1443,7 +1447,7 @@ impl Inner {
     fn render_worktree(self: &Rc<Self>, site: &SiteStatus) {
         let mut groups: Vec<gtk::Widget> = vec![self.worktree_header(site).upcast(), self.worktree_info(site).upcast()];
         // A Node.js site's worktree runs a dev server of its own.
-        if let Some(server) = site.node_server.as_ref().filter(|_| site.is_node()) {
+        if let Some(server) = site.node_server.as_ref().filter(|_| site.has_dev_server()) {
             groups.push(self.dev_server_group(site, server).upcast());
             groups.push(self.output.show(&server.log, server.live()));
         }
@@ -1524,7 +1528,7 @@ impl Inner {
         }
         group.add(&address);
         let versions = [("PHP", &site.php, &site.php_source, &site.php_file), ("Node.js", &site.node, &site.node_source, &site.node_file)];
-        for (label, version, source, file) in versions.into_iter().filter(|(label, ..)| !site.is_node() || *label != "PHP") {
+        for (label, version, source, file) in versions.into_iter().filter(|(label, ..)| !site.has_dev_server() || *label != "PHP") {
             let row = info_row(label, if version.is_empty() { "—" } else { version.as_str() });
             if source == "project" && !file.is_empty() {
                 row.set_subtitle(&glib::markup_escape_text(&tr!("sites.branch_pins_it_in_file", file = file_name(file))));
@@ -2241,7 +2245,7 @@ fn site_suffixes(site: &SiteStatus) -> Vec<gtk::Widget> {
         warning.set_tooltip_text(Some(&problem));
         widgets.push(warning.upcast());
     }
-    if let Some(server) = site.node_server.as_ref().filter(|_| site.is_node()) {
+    if let Some(server) = site.node_server.as_ref().filter(|_| site.has_dev_server()) {
         let dot = state_dot(&server.state);
         dot.set_tooltip_text(Some(&server.text()));
         widgets.push(dot.upcast());
@@ -2329,7 +2333,7 @@ fn problem(site: &SiteStatus) -> Option<String> {
         .or_else(|| {
             site.reverb
                 .as_ref()
-                .filter(|r| !site.is_node() && (r.state == "failed" || r.state == "unavailable") && !r.problem.is_empty())
+                .filter(|r| !site.has_dev_server() && (r.state == "failed" || r.state == "unavailable") && !r.problem.is_empty())
                 .map(|r| r.problem.clone())
         })
 }

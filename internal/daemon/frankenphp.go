@@ -88,7 +88,7 @@ func (d *daemon) RestartSite(name string) error {
 	if !ok {
 		return fmt.Errorf("no site named %s", name)
 	}
-	node := site.Kind() == config.TypeNode
+	node := site.DevServer()
 	if !site.FrankenPHP() && !node {
 		return fmt.Errorf("%s doesn't run on FrankenPHP", name)
 	}

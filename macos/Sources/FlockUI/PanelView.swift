@@ -455,10 +455,10 @@ private struct SiteRow: View {
                     Badge(text: "sites.shared", color: .green)
                         .help(site.share?.url ?? "")
                 }
-                if !site.isNode, site.server == .frankenphp {
+                if !site.hasDevServer, site.server == .frankenphp {
                     Badge(text: site.worker == .octane ? "common.octane" : "common.frankenphp", color: .secondary)
                 }
-                Text(site.isNode ? "common.nodejs_version \(site.node ?? "")" : "common.php_version \(site.php)")
+                Text(site.runtimeLabel)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -597,5 +597,16 @@ private struct ShortcutButton: View {
             .padding(.vertical, 6)
         }
         .buttonStyle(.bordered)
+    }
+}
+
+extension Status.Site {
+    /// What runs the site, with its version: "PHP 8.5", "Node.js 24", "Rust".
+    var runtimeLabel: String {
+        switch type {
+        case .php: String(localized: "common.php_version \(php)")
+        case .node: String(localized: "common.nodejs_version \(node ?? "")")
+        case .rust: String(localized: "common.rust")
+        }
     }
 }

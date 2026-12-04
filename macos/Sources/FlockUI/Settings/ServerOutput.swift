@@ -169,7 +169,7 @@ struct NodeDevServerSection: View {
 extension Status.Site {
     /// The dev server's dot and its state as help; nil for a PHP site.
     var stateDot: (color: Color, help: String)? {
-        guard isNode, let server = nodeServer else { return nil }
+        guard hasDevServer, let server = nodeServer else { return nil }
         let state = NodeDevServerSection.state(server)
         return (state.color, state.text)
     }

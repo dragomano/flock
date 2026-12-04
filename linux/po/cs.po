@@ -1405,6 +1405,9 @@ msgstr "Výchozí ({tool} {version})"
 msgid "sites.dev_server"
 msgstr "Vývojový server"
 
+msgid "sites.dev_server_footnote_rust"
+msgstr "Flock builds the app and runs laravel dev when the site is visited, and stops it after 30 minutes without visits."
+
 msgid "sites.document_root"
 msgstr "Kořenová složka webu"
 

@@ -277,12 +277,12 @@ public class DecodingTests
             """);
 
         var web = status.Sites[0];
-        Assert.True(web.IsNode);
+        Assert.True(web.HasDevServer);
         Assert.Equal(("Running on port 22417", false, true, true), (web.NodeServer!.StateLabel, web.NodeServer.CanStart, web.NodeServer.CanStop, web.NodeServer.CanRestart));
         var docs = status.Sites[1].NodeServer!;
         Assert.Equal(("Stopped: node_modules is missing: run npm install in the project", true, false), (docs.StateLabel, docs.CanStart, docs.CanStop));
         // A site an older daemon sends without a type is a PHP site.
-        Assert.Equal((false, Status.SiteType.Php), (status.Sites[2].IsNode, status.Sites[2].Type));
+        Assert.Equal((false, Status.SiteType.Php), (status.Sites[2].HasDevServer, status.Sites[2].Type));
         Assert.Null(status.Sites[2].NodeServer);
 
         var s3 = status.Proxies[0].Command!;

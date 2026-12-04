@@ -83,6 +83,7 @@
                     <ComboBox MinWidth="140" SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" AutomationProperties.Name="{l:Loc Key=Sites_Type}">
                         <ComboBoxItem Content="{l:Loc Key=Common_Php}" />
                         <ComboBoxItem Content="{l:Loc Key=Common_Nodejs}" />
+                        <ComboBoxItem Content="{l:Loc Key=Common_Rust}" />
                     </ComboBox>
                 </settings:DetailField>
                 <settings:DetailField Label="{l:Loc Key=Common_Https}">

@@ -259,6 +259,7 @@ public sealed class Status
     {
         public const string Php = "php";
         public const string Node = "node";
+        public const string Rust = "rust";
     }
 
     /// <summary>One of a site's extra domains: a subdomain ("tenant1") or an alias ("my-app-2.test").</summary>
@@ -326,13 +327,14 @@ public sealed class Status
         public bool ReverbAvailable { get; init; }
         /// <summary>The site's Reverb server, while it is turned on.</summary>
         public SiteReverb? Reverb { get; init; }
-        /// <summary>What the site is: SiteType.Php (also when an older daemon leaves it out) or SiteType.Node.</summary>
+        /// <summary>What the site is: SiteType.Php (also when an older daemon leaves it out), SiteType.Node or SiteType.Rust.</summary>
         public string Type { get; init; } = SiteType.Php;
-        /// <summary>A Node.js site's dev server.</summary>
+        /// <summary>A Node.js or Rust site's dev server.</summary>
         public SiteNodeServer? NodeServer { get; init; }
 
+        /// <summary>A Node.js or Rust app, served by its dev server rather than by PHP.</summary>
         [JsonIgnore]
-        public bool IsNode => Type == SiteType.Node;
+        public bool HasDevServer => Type is SiteType.Node or SiteType.Rust;
         /// <summary>Whether the project uses Laravel Boost and has Flock's guideline: "" (no Boost) or one of BoostState.</summary>
         public string Boost { get; init; } = "";
         /// <summary>The site's tunnel (`flock share`), while there is one.</summary>

@@ -543,11 +543,11 @@ struct SitesPane: View {
         if let domain = site.domains.first(where: { $0.problem != nil }) {
             return "\(domain.host): \(domain.problem ?? "")"
         }
-        if !site.isNode, site.server == .frankenphp, let franken = site.frankenPHP, franken.state == .failed || franken.state == .unavailable,
+        if !site.hasDevServer, site.server == .frankenphp, let franken = site.frankenPHP, franken.state == .failed || franken.state == .unavailable,
            !franken.problem.isEmpty {
             return franken.problem
         }
-        if !site.isNode, let reverb = site.reverb, reverb.state == .failed || reverb.state == .unavailable, !reverb.problem.isEmpty {
+        if !site.hasDevServer, let reverb = site.reverb, reverb.state == .failed || reverb.state == .unavailable, !reverb.problem.isEmpty {
             return reverb.problem
         }
         return nil
@@ -579,7 +579,7 @@ struct SitesPane: View {
                         .disabled(site.url == nil)
                     Button { reveal(site.path) } label: { Image(systemName: "folder") }
                         .help("general.show_in_finder")
-                    if !site.isNode {
+                    if !site.hasDevServer {
                         Button { extensionsState.wrappedValue = site } label: { Image(systemName: "puzzlepiece.extension") }
                             .help("sites.php_extensions")
                     }
@@ -611,6 +611,7 @@ struct SitesPane: View {
                     )) {
                         Text("common.php").tag(Status.SiteType.php)
                         Text("common.nodejs").tag(Status.SiteType.node)
+                        Text("common.rust").tag(Status.SiteType.rust)
                     }
                     .labelsHidden()
                     .fixedSize()
@@ -658,7 +659,7 @@ struct SitesPane: View {
                         .font(.caption).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if !site.isNode {
+                if !site.hasDevServer {
                     field("sites.root") {
                         rootPicker(site)
                     }
@@ -672,7 +673,7 @@ struct SitesPane: View {
             }
 
             section("versions.versions") {
-                if !site.isNode {
+                if !site.hasDevServer {
                     field("common.php") {
                         versionPicker(label: "PHP", current: site.php, source: site.phpSource, pinned: site.phpPinned, file: site.phpFile,
                                       defaultVersion: store.config?.defaultPHP ?? "", installed: phpVersions) { version in
@@ -687,14 +688,14 @@ struct SitesPane: View {
                     }
                 }
                 hints(site)
-                Text(site.isNode
+                Text(site.hasDevServer
                      ? "sites.version_picked_here_applies_on \(Image(systemName: "pin"))"
                      : "sites.version_picked_here_applies_on_this \(Image(systemName: "pin"))")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if site.isNode {
+            if site.hasDevServer {
                 NodeDevServerSection(site: site)
             } else {
                 section("sites.server") {
@@ -1299,9 +1300,9 @@ struct SitesPane: View {
         let nodeMajor = major(site.node ?? "")
         let nodeFile = site.nodePinnedHere ? fileName(site.nodeFile) : ".nvmrc"
         // A Node.js app has no PHP version or document root to pin.
-        let canPinPHP = !site.isNode && !(site.phpSource == .project && site.phpPinnedHere)
+        let canPinPHP = !site.hasDevServer && !(site.phpSource == .project && site.phpPinnedHere)
         let canPinNode = !nodeMajor.isEmpty && !(site.nodeSource == .project && site.nodePinnedHere)
-        let canPinRoot = !site.isNode && (site.rootState == .ok || site.rootState == .empty) && site.rootSource != .project
+        let canPinRoot = !site.hasDevServer && (site.rootState == .ok || site.rootState == .empty) && site.rootSource != .project
 
         return Menu {
             if canPinPHP {

@@ -42,6 +42,49 @@ func fakeNpm(t *testing.T, root, mode string) {
 	}
 }
 
+// fakeLaravel installs a Laravel CLI and a Rust toolchain as Flock does, and puts the laravel shim
+// into Flock's bin folder (first on the dev server's PATH): it logs its arguments and runs the
+// test server on the port a Laravel for Rust app is told (SERVER_PORT).
+func fakeLaravel(t *testing.T, root string) {
+	t.Helper()
+	exe := ""
+	name, script := "laravel", "#!/bin/sh\necho laravel \"$@\" for $APP_URL\nPORT=$SERVER_PORT exec \""+os.Args[0]+"\" flock-test-server\n"
+	if runtime.GOOS == "windows" {
+		exe, name = ".exe", "laravel.cmd"
+		script = "@echo laravel %* for %APP_URL%\r\n@set PORT=%SERVER_PORT%\r\n@\"" + os.Args[0] + "\" flock-test-server\r\n"
+	}
+	// The build Flock runs before laravel dev: a cargo that compiles one crate.
+	cargo, build := "cargo", "#!/bin/sh\necho \"   Compiling app v0.1.0\"\n"
+	if runtime.GOOS == "windows" {
+		cargo, build = "cargo.cmd", "@echo    Compiling app v0.1.0\r\n"
+	}
+	for path, content := range map[string]string{
+		filepath.Join(root, "bin", cargo):                          build,
+		filepath.Join(root, "bin", name):                           script,
+		filepath.Join(root, "laravel-cli", "0.3.0", "laravel"+exe): "",
+		filepath.Join(root, "rust", "1.100.1", "bin", "cargo"+exe): "",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// rustApp is a parked folder with a Laravel for Rust app in it.
+func rustApp(t *testing.T, c *config.Config) {
+	t.Helper()
+	parked := t.TempDir()
+	if err := os.Mkdir(filepath.Join(parked, "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(parked, "app", "Cargo.toml"), "[dependencies]\nlaravel-rust = { version = \"0.1\" }\n")
+	writeFile(t, filepath.Join(parked, "app", "package.json"), `{"scripts": {"dev": "concurrently"}}`)
+	c.Parked = []string{parked}
+}
+
 // nodeApp is a parked folder with a Node.js app in it.
 func nodeApp(t *testing.T, c *config.Config) {
 	t.Helper()
@@ -79,6 +122,57 @@ func getPage(t *testing.T, cfg *config.Config, host string) (int, string, string
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, resp.Header.Get("X-Flock-Page"), string(body)
+}
+
+func TestARustSiteRunsLaravelDevOnItsFirstRequest(t *testing.T) {
+	root, cfg := testRoot(t, func(c *config.Config) { rustApp(t, c) })
+	client := startDaemon(t, root)
+
+	// Without Rust and the Laravel CLI, Flock installs them (here there is nothing to install
+	// from), and the site says so.
+	if s := siteStatus(t, client, "app"); s.Type != config.TypeRust || s.NodeServer == nil || !strings.Contains(s.NodeServer.Problem, "Rust and the Laravel CLI") {
+		t.Fatalf("without laravel: %+v %+v", s, s.NodeServer)
+	}
+	fakeLaravel(t, root)
+	if _, err := client.Reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	s := siteStatus(t, client, "app")
+	if s.NodeServer.Problem != "" || s.NodeServer.State != api.NodeSleeping || s.NodeServer.Log != "rust-app" || s.NodeServer.Command != "laravel dev" || s.PHP != "" {
+		t.Fatalf("before the first request: %+v %+v", s, s.NodeServer)
+	}
+
+	if code, page, _ := getPage(t, cfg, "app.test"); code != http.StatusServiceUnavailable || page != "node-starting" {
+		t.Fatalf("first request: %d %q", code, page)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		code, _, body := getPage(t, cfg, "app.test")
+		if code == http.StatusOK && body == "dev server for app.test" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the dev server didn't answer: %d\n%s\nlog:\n%s", code, body, readLog(t, root, "rust-app"))
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	// It is built first, then told its address and the URL it is served at.
+	log := readLog(t, root, "rust-app")
+	begin, built, start := strings.Index(log, rustBuildMarker), strings.Index(log, "Compiling app v0.1.0"), strings.Index(log, rustStartMarker)
+	if !strings.Contains(log, "laravel dev for http://app.test") || begin < 0 || built < begin || start < built {
+		t.Fatalf("log:\n%s", log)
+	}
+	if s := siteStatus(t, client, "app"); s.NodeServer.State != api.NodeRunning {
+		t.Fatalf("after it answered: %+v", s.NodeServer)
+	}
+
+	// Stopped, it sleeps until the next request.
+	if _, err := client.StopSite(context.Background(), "app"); err != nil {
+		t.Fatal(err)
+	}
+	if s := siteStatus(t, client, "app"); s.NodeServer.State != api.NodeSleeping {
+		t.Fatalf("after stopping: %+v", s.NodeServer)
+	}
 }
 
 func TestANodeSiteStartsOnItsFirstRequest(t *testing.T) {
@@ -329,11 +423,11 @@ func TestNextJSListensOnLoopbackAndANewNodeVersionRestarts(t *testing.T) {
 	d := &daemon{root: t.TempDir(), restarts: map[string]int{}}
 	cfg := config.Default()
 	site := config.Site{Name: "web", Path: dir, Type: config.TypeNode}
-	spec := d.nodeSpec(cfg, site, 22001, "22")
+	spec := d.nodeSpec(cfg, site, 22001, "22", "http://web.test")
 	if !strings.HasSuffix(spec.Shell, "--port 22001 --hostname 127.0.0.1") {
 		t.Errorf("next dev isn't bound to loopback: %q", spec.Shell)
 	}
-	if other := d.nodeSpec(cfg, site, 22001, "24"); reflect.DeepEqual(spec.Env, other.Env) {
+	if other := d.nodeSpec(cfg, site, 22001, "24", "http://web.test"); reflect.DeepEqual(spec.Env, other.Env) {
 		t.Error("another Node.js version gives the same spec, so the server wouldn't restart")
 	}
 	// Only the site's own domain: Vite before 8 takes the variable as one name.
