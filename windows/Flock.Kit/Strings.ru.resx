@@ -1518,7 +1518,7 @@
         <value>Сначала завершите другие локальные окружения</value>
     </data>
     <data name="Setup_QuitOthersDescription" xml:space="preserve">
-        <value>Flock нуждается в этих портах для себя, но их используют другие программы. Работа обоих оставит ни одного работающим.</value>
+        <value>Flock нуждается в этих портах для себя, но их используют другие программы. При одновременном запуске ни одно из окружений не будет работать.</value>
     </data>
     <data name="Setup_Ready" xml:space="preserve">
         <value>Flock готов</value>
