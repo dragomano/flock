@@ -499,14 +499,14 @@ msgstr "Перезапустить демон"
 msgid "general.restarting"
 msgstr "Перезапуск…"
 
-msgid "general.shows_the_flock_icon_in"
-msgstr "Показывает значок Flock в трее при входе в систему. Сам демон всегда запускается вместе с компьютером."
-
 msgid "general.sites_in_path_are_no"
 msgstr "Сайты в {path} больше не обслуживаются. Папка и её проекты не затрагиваются."
 
 msgid "general.software_updater"
 msgstr "Обновление ПО"
+
+msgid "general.start_at_login_description"
+msgstr "Запускает Flock и показывает его значок в трее при входе в систему."
 
 msgid "general.startup"
 msgstr "Автозапуск"
@@ -1180,6 +1180,9 @@ msgstr "Назад"
 msgid "setup.background"
 msgstr "Работает в фоне"
 
+msgid "setup.background_until_quit"
+msgstr "Демон Flock обслуживает ваши сайты и службы с момента открытия Flock до его закрытия."
+
 msgid "setup.check_again_title_case"
 msgstr "Проверить снова"
 
@@ -1197,9 +1200,6 @@ msgstr "{error}Попробуйте снова в Настройках → {pane
 
 msgid "setup.failed"
 msgstr "Что-то пошло не так. Вывод ниже объясняет, что именно; можно попробовать снова."
-
-msgid "setup.flock_daemon_serves_your_sites_and"
-msgstr "Демон Flock обслуживает ваши сайты и службы и запускается вместе с вашим компьютером."
 
 msgid "setup.flock_makes_them_the_default"
 msgid_plural "setup.flock_makes_them_the_default"
@@ -2080,6 +2080,9 @@ msgstr "Начать от"
 msgid "worktrees.new_title"
 msgstr "Новое рабочее дерево {site}"
 
+msgid "worktrees.not_served"
+msgstr "Flock не обслуживает и не настраивает git-рабочие деревья сайта {site}."
+
 msgid "worktrees.own_database"
 msgstr "собственная база данных"
 
@@ -2106,6 +2109,9 @@ msgstr "Запустить настройку снова"
 
 msgid "worktrees.see_log"
 msgstr "смотрите его журнал"
+
+msgid "worktrees.serve"
+msgstr "Обслуживать рабочие деревья"
 
 msgid "worktrees.set_up_action"
 msgstr "Настроить"

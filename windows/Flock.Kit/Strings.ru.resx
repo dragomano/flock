@@ -590,9 +590,6 @@
     <data name="General_OpenAtSignIn" xml:space="preserve">
         <value>Открывать Flock при входе в систему</value>
     </data>
-    <data name="General_OpenAtSignInDescription" xml:space="preserve">
-        <value>Показывает значок Flock в области уведомлений при входе в систему. Сам демон всегда запускается при входе.</value>
-    </data>
     <data name="General_Pid" xml:space="preserve">
         <value>pid {0}</value>
     </data>
@@ -631,6 +628,9 @@
     </data>
     <data name="General_Restarting" xml:space="preserve">
         <value>Перезапуск…</value>
+    </data>
+    <data name="General_StartAtSignInDescription" xml:space="preserve">
+        <value>Запускает Flock и показывает его значок в области уведомлений при входе в систему.</value>
     </data>
     <data name="General_Startup" xml:space="preserve">
         <value>Автозапуск</value>
@@ -1439,8 +1439,8 @@
     <data name="Setup_Background" xml:space="preserve">
         <value>Работает в фоне</value>
     </data>
-    <data name="Setup_BackgroundDescription" xml:space="preserve">
-        <value>Демон Flock обслуживает ваши сайты и службы и запускается при каждом входе в систему.</value>
+    <data name="Setup_BackgroundUntilQuit" xml:space="preserve">
+        <value>Демон Flock обслуживает ваши сайты и службы с момента открытия Flock до его закрытия.</value>
     </data>
     <data name="Setup_BothInstalled" xml:space="preserve">
         <value>{0} и {1} установлены</value>
@@ -2454,6 +2454,9 @@
     <data name="Worktrees_None" xml:space="preserve">
         <value>Нет</value>
     </data>
+    <data name="Worktrees_NotServed" xml:space="preserve">
+        <value>Flock не обслуживает и не настраивает git-рабочие деревья сайта {0}.</value>
+    </data>
     <data name="Worktrees_NotSetUp" xml:space="preserve">
         <value>Flock обслуживает это рабочее дерево, но не настроил его: его зависимости, .env и база данных остались как были.</value>
     </data>
@@ -2492,6 +2495,9 @@
     </data>
     <data name="Worktrees_SeeLog" xml:space="preserve">
         <value>смотрите его журнал</value>
+    </data>
+    <data name="Worktrees_Serve" xml:space="preserve">
+        <value>Обслуживать рабочие деревья</value>
     </data>
     <data name="Worktrees_SetUpAction" xml:space="preserve">
         <value>Настроить</value>
