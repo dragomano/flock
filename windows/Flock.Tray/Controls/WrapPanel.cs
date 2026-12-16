@@ -40,27 +40,24 @@ public sealed class WrapPanel : Panel
             // A child wider than its line gets that whole line; the next one starts below it.
             child.Measure(new Size(width, availableSize.Height));
         }
-        double widest = 0, height = 0;
         measuredWidth = width;
         measured = Lines(width);
-        foreach (var line in measured)
+        if (measured.Count == 0)
         {
-            widest = Math.Max(widest, LineWidth(line));
-            height += (height > 0 ? Spacing : 0) + LineHeight(line);
+            return new Size(0, 0);
         }
-        return new Size(double.IsInfinity(width) ? widest : Math.Min(widest, width), height);
+
+        var widest = measured.Max(LineWidth);
+        var height = measured.Sum(LineHeight) + Spacing * (measured.Count - 1);
+        return new Size(Math.Min(widest, width), height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (measured is null || measuredWidth != finalSize.Width)
-        {
-            measured = Lines(finalSize.Width);
-        }
+        var lines = measured is not null && measuredWidth == finalSize.Width ? measured : Lines(finalSize.Width);
         double y = 0;
-        foreach (var line in measured)
+        foreach (var (line, height) in lines.Select(line => (line, LineHeight(line))))
         {
-            var height = LineHeight(line);
             double x = 0;
             foreach (var child in line)
             {
@@ -78,19 +75,18 @@ public sealed class WrapPanel : Panel
     {
         List<List<UIElement>> lines = [];
         List<UIElement>? line = null;
-        // The width the line's children take so far, the spacing after the last one included.
-        double x = 0;
-        foreach (var child in Children)
+        double nextChildOffset = 0;
+        foreach (var child in Children.Where(child => child.Visibility == Visibility.Visible))
         {
             var childWidth = child.DesiredSize.Width;
-            if (line is null || x + childWidth > width)
+            if (line is null || nextChildOffset + childWidth > width)
             {
                 line = [];
                 lines.Add(line);
-                x = 0;
+                nextChildOffset = 0;
             }
             line.Add(child);
-            x += childWidth + Spacing;
+            nextChildOffset += childWidth + Spacing;
         }
         return lines;
     }
